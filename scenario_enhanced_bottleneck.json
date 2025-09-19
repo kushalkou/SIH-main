@@ -1,0 +1,155 @@
+{
+  "scenario_name": "enhanced_bottleneck_scenario",
+  "description": "Complex railway scenario with multiple bottlenecks, intersections, and priority-based train management",
+  
+  "stations": [
+    { "id": "A", "name": "Terminal A", "type": "terminal", "x": 50, "y": 200 },
+    { "id": "B", "name": "Terminal B", "type": "terminal", "x": 50, "y": 400 },
+    { "id": "C", "name": "Terminal C", "type": "terminal", "x": 50, "y": 600 },
+    { "id": "D", "name": "Destination D", "type": "terminal", "x": 1100, "y": 200 },
+    { "id": "E", "name": "Destination E", "type": "terminal", "x": 1100, "y": 400 },
+    { "id": "F", "name": "Destination F", "type": "terminal", "x": 1100, "y": 600 },
+    { "id": "J1", "name": "Main Junction", "type": "junction", "x": 600, "y": 400 },
+    { "id": "J2", "name": "Secondary Junction", "type": "junction", "x": 800, "y": 300 }
+  ],
+
+  "tracks": [
+    { "id": "T1", "from": "A", "to": "J1", "length": 25, "capacity": 1, "speed_limit": 60 },
+    { "id": "T2", "from": "B", "to": "J1", "length": 25, "capacity": 1, "speed_limit": 60 },
+    { "id": "T3", "from": "C", "to": "J1", "length": 25, "capacity": 1, "speed_limit": 60 },
+    { "id": "T4", "from": "J1", "to": "J2", "length": 20, "capacity": 2, "speed_limit": 80 },
+    { "id": "T5", "from": "J2", "to": "D", "length": 25, "capacity": 1, "speed_limit": 60 },
+    { "id": "T6", "from": "J2", "to": "E", "length": 25, "capacity": 1, "speed_limit": 60 },
+    { "id": "T7", "from": "J1", "to": "F", "length": 30, "capacity": 1, "speed_limit": 50 }
+  ],
+
+  "junctions": [
+    { 
+      "id": "J1", 
+      "connected_tracks": ["T1", "T2", "T3", "T4", "T7"],
+      "capacity": 2,
+      "type": "main_bottleneck"
+    },
+    { 
+      "id": "J2", 
+      "connected_tracks": ["T4", "T5", "T6"],
+      "capacity": 1,
+      "type": "secondary_bottleneck"
+    }
+  ],
+
+  "signals": [
+    { "id": "S1", "track": "T1", "position": 20, "state": "RED", "type": "entry_signal" },
+    { "id": "S2", "track": "T2", "position": 20, "state": "RED", "type": "entry_signal" },
+    { "id": "S3", "track": "T3", "position": 20, "state": "RED", "type": "entry_signal" },
+    { "id": "S4", "track": "T4", "position": 15, "state": "RED", "type": "junction_signal" },
+    { "id": "S5", "track": "T5", "position": 5, "state": "GREEN", "type": "exit_signal" },
+    { "id": "S6", "track": "T6", "position": 5, "state": "GREEN", "type": "exit_signal" },
+    { "id": "S7", "track": "T7", "position": 5, "state": "GREEN", "type": "exit_signal" }
+  ],
+
+  "trains": [
+    {
+      "id": "TR1",
+      "type": "goods",
+      "priority": "1-star",
+      "priority_value": 1,
+      "location": { "track": "T1", "position": 0 },
+      "direction": "forward",
+      "destination": "D",
+      "state": "waiting",
+      "speed": 40,
+      "length": 200,
+      "cargo_type": "coal"
+    },
+    {
+      "id": "TR2", 
+      "type": "passenger",
+      "priority": "2-star",
+      "priority_value": 2,
+      "location": { "track": "T2", "position": 0 },
+      "direction": "forward",
+      "destination": "E",
+      "state": "waiting",
+      "speed": 60,
+      "length": 150,
+      "passenger_count": 300
+    },
+    {
+      "id": "TR3",
+      "type": "express",
+      "priority": "3-star", 
+      "priority_value": 3,
+      "location": { "track": "T3", "position": 0 },
+      "direction": "forward",
+      "destination": "F",
+      "state": "waiting",
+      "speed": 80,
+      "length": 120,
+      "passenger_count": 150
+    },
+    {
+      "id": "TR4",
+      "type": "ultrafast",
+      "priority": "3-star",
+      "priority_value": 3,
+      "location": { "track": "T1", "position": 8 },
+      "direction": "forward", 
+      "destination": "E",
+      "state": "waiting",
+      "speed": 100,
+      "length": 100,
+      "passenger_count": 200
+    },
+    {
+      "id": "TR5",
+      "type": "goods",
+      "priority": "1-star",
+      "priority_value": 1,
+      "location": { "track": "T2", "position": 12 },
+      "direction": "forward",
+      "destination": "D", 
+      "state": "waiting",
+      "speed": 35,
+      "length": 250,
+      "cargo_type": "containers"
+    }
+  ],
+
+  "bottlenecks": [
+    {
+      "id": "B1",
+      "location": "J1",
+      "type": "junction_capacity",
+      "description": "Main junction where all 3 entry tracks converge",
+      "max_throughput": 2,
+      "current_load": 5
+    },
+    {
+      "id": "B2", 
+      "location": "J2",
+      "type": "junction_capacity",
+      "description": "Secondary junction with limited exit capacity",
+      "max_throughput": 1,
+      "current_load": 2
+    }
+  ],
+
+  "simulation_settings": {
+    "time_step": 1,
+    "max_simulation_time": 3600,
+    "rl_agent_enabled": true,
+    "optimization_interval": 30,
+    "priority_weights": {
+      "1-star": 1.0,
+      "2-star": 1.5, 
+      "3-star": 2.0
+    }
+  },
+
+  "output_format": {
+    "decision_required": true,
+    "accept_override_buttons": true,
+    "output_file": "optimization_result.json"
+  }
+}

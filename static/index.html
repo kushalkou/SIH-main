@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Railway Traffic Control Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: #ffffff;
+            overflow: hidden;
+        }
+
+        .dashboard {
+            display: flex;
+            height: 100vh;
+        }
+
+        .main-canvas {
+            flex: 1;
+            position: relative;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            overflow: hidden;
+            border-left: 1px solid #333;
+        }
+
+        .control-panel {
+            width: 380px;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(15px);
+            padding: 25px;
+            overflow-y: auto;
+            border-left: 3px solid #00d4ff;
+            box-shadow: -5px 0 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #00d4ff;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            color: #00d4ff;
+            margin-bottom: 10px;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            background: #00ff88;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .train-list {
+            margin-bottom: 30px;
+        }
+
+        .train-item {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-left: 4px solid;
+            transition: all 0.3s ease;
+        }
+
+        .train-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateX(5px);
+        }
+
+        .train-item.priority-1 { border-left-color: #888; }
+        .train-item.priority-2 { border-left-color: #00d4ff; }
+        .train-item.priority-3 { border-left-color: #ff6b35; }
+
+        .train-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .train-id {
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .priority-stars {
+            color: #ffd700;
+        }
+
+        .train-info {
+            font-size: 12px;
+            color: #cccccc;
+            line-height: 1.4;
+        }
+
+        .signal-panel {
+            margin-bottom: 30px;
+        }
+
+        .signal-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+
+        .signal-light {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+
+        .signal-light.red { background: #ff4757; box-shadow: 0 0 10px #ff4757; }
+        .signal-light.green { background: #2ed573; box-shadow: 0 0 10px #2ed573; }
+
+        .railway-track {
+            position: absolute;
+            height: 6px;
+            background: linear-gradient(90deg, #555 0%, #777 50%, #555 100%);
+            border-radius: 3px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            transform-origin: left center;
+        }
+
+        .railway-track::before {
+            content: '';
+            position: absolute;
+            top: 1px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: repeating-linear-gradient(
+                90deg,
+                #aaa 0px,
+                #aaa 15px,
+                transparent 15px,
+                transparent 25px
+            );
+        }
+        
+        .railway-track::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: repeating-linear-gradient(
+                90deg,
+                #aaa 0px,
+                #aaa 15px,
+                transparent 15px,
+                transparent 25px
+            );
+        }
+
+        .train {
+            position: absolute;
+            width: 50px;
+            height: 20px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 10px;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+            transition: all 0.3s ease;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.4);
+            border: 2px solid rgba(255,255,255,0.3);
+            z-index: 10;
+        }
+        
+        .train::before {
+            content: '🚂';
+            position: absolute;
+            left: -15px;
+            font-size: 14px;
+            z-index: 11;
+        }
+
+        .train.priority-1 { 
+            background: linear-gradient(135deg, #666, #999);
+        }
+        .train.priority-2 { 
+            background: linear-gradient(135deg, #1e90ff, #0066cc);
+        }
+        .train.priority-3 { 
+            background: linear-gradient(135deg, #ff6b35, #cc5500);
+        }
+        
+        .train.moving {
+            animation: train-pulse 2s infinite;
+        }
+        
+        @keyframes train-pulse {
+            0%, 100% { 
+                box-shadow: 0 3px 6px rgba(0,0,0,0.4);
+            }
+            50% { 
+                box-shadow: 0 3px 6px rgba(0,0,0,0.4), 0 0 15px rgba(0,212,255,0.5);
+            }
+        }
+
+        .junction {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: radial-gradient(circle, #ffd700, #ffb347);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #333;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+            border: 3px solid #fff;
+        }
+
+        .signal {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+        }
+
+        .signal.red { background: #ff4757; box-shadow: 0 0 15px #ff4757; }
+        .signal.green { background: #2ed573; box-shadow: 0 0 15px #2ed573; }
+
+        .station {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 12px;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+            border: 2px solid #fff;
+            z-index: 5;
+        }
+
+        .station.terminal { 
+            background: radial-gradient(circle, #2ed573, #1e8449);
+        }
+        .station.junction { 
+            background: radial-gradient(circle, #ffd700, #f39c12);
+        }
+
+        .bottleneck {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            border: 3px dashed #ff4757;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ff4757;
+            font-size: 10px;
+            text-align: center;
+            animation: bottleneck-pulse 2s infinite;
+        }
+
+        @keyframes bottleneck-pulse {
+            0% { border-color: #ff4757; }
+            50% { border-color: #ff6b7d; }
+            100% { border-color: #ff4757; }
+        }
+
+        .controls {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 2px solid #00d4ff;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 8px 5px;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            font-size: 14px;
+            box-shadow: 0 4px 12px rgba(0, 212, 255, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .btn:hover {
+            background: linear-gradient(135deg, #0099cc, #00d4ff);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 212, 255, 0.4);
+        }
+        
+        .btn:disabled {
+            background: linear-gradient(135deg, #666, #888);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .stats {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 18px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 18px;
+        }
+
+        .loading::after {
+            content: '';
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #00d4ff;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .rl-controls {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid #00d4ff;
+        }
+        
+        .rl-status {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 10px;
+            margin: 10px 0;
+            font-size: 14px;
+        }
+        
+        .rl-output {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            border-left: 3px solid #00d4ff;
+        }
+        
+        .rl-decision {
+            margin-bottom: 10px;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 5px;
+        }
+        
+        .confidence-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+            margin: 5px 0;
+            overflow: hidden;
+        }
+        
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff4757, #ffa502, #2ed573);
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="main-canvas" id="canvas">
+            <div class="loading">Loading Railway Network...</div>
+        </div>
+        
+        <div class="control-panel">
+            <div class="header">
+                <h1>🚂 Railway Control</h1>
+                <div>
+                    <span class="status-indicator"></span>
+                    <span>System Active</span>
+                </div>
+            </div>
+
+            <div class="stats">
+                <h3>📊 Network Status</h3>
+                <div class="stat-item">
+                    <span>Total Trains:</span>
+                    <span id="total-trains">0</span>
+                </div>
+                <div class="stat-item">
+                    <span>Active Signals:</span>
+                    <span id="active-signals">0</span>
+                </div>
+                <div class="stat-item">
+                    <span>Bottlenecks:</span>
+                    <span id="bottlenecks">0</span>
+                </div>
+            </div>
+
+            <div class="train-list">
+                <h3>🚂 Train Status</h3>
+                <div id="train-list"></div>
+            </div>
+
+            <div class="signal-panel">
+                <h3>🚦 Signal Status</h3>
+                <div id="signal-list"></div>
+            </div>
+
+            <div class="controls">
+                <button class="btn" onclick="startSimulation()">▶️ Start Simulation</button>
+                <button class="btn" onclick="pauseSimulation()">⏸️ Pause</button>
+                <button class="btn" onclick="resetSimulation()">🔄 Reset</button>
+                <button class="btn" onclick="loadScenario()">📁 Load Scenario</button>
+            </div>
+            
+            <div class="rl-controls">
+                <h3>🤖 RL Agent</h3>
+                <div class="rl-status" id="rl-status">
+                    <span>Status: <span id="rl-status-text">Unknown</span></span>
+                </div>
+                <button class="btn" id="rl-decision-btn" onclick="getRLDecision()">🧠 Get RL Decision</button>
+                <button class="btn" id="rl-execute-btn" onclick="executeRLDecision()" disabled>✅ Execute Decision</button>
+                <div class="rl-output" id="rl-output"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let simulationData = null;
+        let isSimulating = false;
+        let animationFrame = null;
+        let updateInterval = null;
+        let currentRLDecision = null;
+
+        // Load scenario data
+        async function loadScenario() {
+            try {
+                const response = await fetch('/api/scenario');
+                simulationData = await response.json();
+                renderNetwork();
+                updateControlPanel();
+            } catch (error) {
+                console.error('Error loading scenario:', error);
+                document.getElementById('canvas').innerHTML = '<div class="loading">Error loading scenario</div>';
+            }
+        }
+
+        function renderNetwork() {
+            const canvas = document.getElementById('canvas');
+            canvas.innerHTML = '';
+
+            if (!simulationData) return;
+
+            // Render tracks
+            renderTracks();
+            
+            // Render stations
+            renderStations();
+            
+            // Render junctions
+            renderJunctions();
+            
+            // Render signals
+            renderSignals();
+            
+            // Render trains
+            renderTrains();
+            
+            // Render bottlenecks
+            renderBottlenecks();
+        }
+
+        function renderTracks() {
+            const tracks = simulationData.tracks || [];
+            
+            tracks.forEach(track => {
+                const trackElement = document.createElement('div');
+                trackElement.className = 'railway-track';
+                trackElement.id = `track-${track.id}`;
+                
+                // Position tracks based on their connections
+                const positions = getTrackPosition(track);
+                trackElement.style.left = `${positions.x}px`;
+                trackElement.style.top = `${positions.y}px`;
+                trackElement.style.width = `${positions.width}px`;
+                trackElement.style.transform = `rotate(${positions.rotation}deg)`;
+                
+                canvas.appendChild(trackElement);
+            });
+        }
+
+        function renderStations() {
+            const stations = simulationData.stations || [];
+            
+            // Clean station positioning that aligns with track layout
+            const stationPositions = {
+                'A': { x: 30, y: 180 },    // Terminal A
+                'B': { x: 30, y: 380 },    // Terminal B  
+                'C': { x: 30, y: 580 },    // Terminal C
+                'D': { x: 1120, y: 180 },  // Destination D
+                'E': { x: 1120, y: 380 },  // Destination E
+                'F': { x: 1120, y: 580 },  // Destination F
+                'J1': { x: 580, y: 380 },  // Main Junction
+                'J2': { x: 780, y: 330 }   // Secondary Junction
+            };
+            
+            stations.forEach(station => {
+                // Only render terminal stations, not junctions
+                if (station.type === 'junction') {
+                    return; // Skip junction stations - they'll be rendered separately
+                }
+                
+                const stationElement = document.createElement('div');
+                stationElement.className = `station ${station.type}`;
+                stationElement.id = `station-${station.id}`;
+                stationElement.textContent = station.id;
+                
+                // Use clean positioning
+                const pos = stationPositions[station.id] || { x: station.x, y: station.y };
+                stationElement.style.left = `${pos.x - 20}px`;
+                stationElement.style.top = `${pos.y - 20}px`;
+                
+                canvas.appendChild(stationElement);
+            });
+        }
+
+        function renderJunctions() {
+            const junctions = simulationData.junctions || [];
+            
+            junctions.forEach(junction => {
+                // Check if junction already exists to avoid duplicates
+                let junctionElement = document.getElementById(`junction-${junction.id}`);
+                
+                if (!junctionElement) {
+                    junctionElement = document.createElement('div');
+                    junctionElement.className = 'junction';
+                    junctionElement.id = `junction-${junction.id}`;
+                    canvas.appendChild(junctionElement);
+                }
+                
+                junctionElement.textContent = junction.id;
+                
+                const positions = getJunctionPosition(junction.id);
+                junctionElement.style.left = `${positions.x - 20}px`;
+                junctionElement.style.top = `${positions.y - 20}px`;
+            });
+        }
+
+        function renderSignals() {
+            const signals = simulationData.signals || [];
+            
+            signals.forEach(signal => {
+                let signalElement = document.getElementById(`signal-${signal.id}`);
+                
+                if (!signalElement) {
+                    signalElement = document.createElement('div');
+                    signalElement.id = `signal-${signal.id}`;
+                    canvas.appendChild(signalElement);
+                }
+                
+                // Update signal state and appearance
+                signalElement.className = `signal ${signal.state.toLowerCase()}`;
+                
+                const positions = getSignalPosition(signal);
+                signalElement.style.left = `${positions.x - 8}px`;
+                signalElement.style.top = `${positions.y - 8}px`;
+                
+                // Add signal label for clarity
+                signalElement.title = `${signal.id}: ${signal.state} (Track ${signal.track})`;
+            });
+        }
+
+        function renderTrains() {
+            const trains = simulationData.trains || [];
+            
+            trains.forEach(train => {
+                const existingTrain = document.getElementById(`train-${train.id}`);
+                let trainElement = existingTrain;
+                
+                if (!trainElement) {
+                    trainElement = document.createElement('div');
+                    trainElement.id = `train-${train.id}`;
+                    canvas.appendChild(trainElement);
+                }
+                
+                // Update train class based on state and priority
+                const priorityClass = `priority-${train.priority_value || train.priority?.charAt(0) || '1'}`;
+                const stateClass = train.state === 'moving' ? 'moving' : '';
+                trainElement.className = `train ${priorityClass} ${stateClass}`;
+                trainElement.textContent = train.id;
+                
+                // Get accurate position
+                const positions = getTrainPosition(train);
+                trainElement.style.left = `${positions.x}px`;
+                trainElement.style.top = `${positions.y}px`;
+                
+                // Add title for debugging
+                trainElement.title = `${train.id} - ${train.state} - Track: ${train.location.track} - Pos: ${train.location.position.toFixed(1)}`;
+            });
+        }
+
+        function renderBottlenecks() {
+            const bottlenecks = simulationData.bottlenecks || [];
+            
+            bottlenecks.forEach(bottleneck => {
+                const bottleneckElement = document.createElement('div');
+                bottleneckElement.className = 'bottleneck';
+                bottleneckElement.id = `bottleneck-${bottleneck.id}`;
+                bottleneckElement.innerHTML = `
+                    <div>${bottleneck.id}</div>
+                    <div>${bottleneck.current_load}/${bottleneck.max_throughput}</div>
+                `;
+                
+                const positions = getBottleneckPosition(bottleneck.location);
+                bottleneckElement.style.left = `${positions.x - 40}px`;
+                bottleneckElement.style.top = `${positions.y - 40}px`;
+                
+                canvas.appendChild(bottleneckElement);
+            });
+        }
+
+        // Clean track layout system
+        function getTrackPosition(track) {
+            const fromStation = getStationById(track.from);
+            const toStation = getStationById(track.to);
+            
+            if (!fromStation || !toStation) {
+                // Clean fallback layout for enhanced scenario
+                const cleanLayout = {
+                    // Horizontal tracks from terminals to main junction
+                    'T1': { x: 50, y: 197, width: 550, rotation: 0 },   // A to J1
+                    'T2': { x: 50, y: 397, width: 550, rotation: 0 },   // B to J1  
+                    'T3': { x: 50, y: 597, width: 550, rotation: 0 },   // C to J1
+                    
+                    // Junction connection track
+                    'T4': { x: 600, y: 397, width: 200, rotation: -30 }, // J1 to J2
+                    
+                    // Tracks from secondary junction to destinations
+                    'T5': { x: 800, y: 300, width: 300, rotation: -30 }, // J2 to D
+                    'T6': { x: 800, y: 350, width: 300, rotation: 15 },  // J2 to E
+                    'T7': { x: 600, y: 480, width: 500, rotation: 30 }   // J1 to F
+                };
+                return cleanLayout[track.id] || { x: 100, y: 300, width: 300, rotation: 0 };
+            }
+            
+            // Calculate from actual station coordinates
+            const dx = toStation.x - fromStation.x;
+            const dy = toStation.y - fromStation.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+            
+            return {
+                x: fromStation.x,
+                y: fromStation.y,
+                width: distance,
+                rotation: angle
+            };
+        }
+        
+        function getStationById(stationId) {
+            const stations = simulationData?.stations || [];
+            return stations.find(station => station.id === stationId);
+        }
+
+        function getJunctionPosition(junctionId) {
+            const junctionMap = {
+                'J1': { x: 600, y: 400 },  // Main junction
+                'J2': { x: 800, y: 350 }   // Secondary junction
+            };
+            
+            return junctionMap[junctionId] || { x: 500, y: 400 };
+        }
+
+        function getSignalPosition(signal) {
+            const trackId = signal.track || signal.location?.track;
+            const position = signal.position || signal.location?.position || 0;
+            
+            // Find the actual track data
+            const track = simulationData?.tracks?.find(t => t.id === trackId);
+            if (!track) {
+                return { x: 100, y: 100 };
+            }
+            
+            const trackPos = getTrackPosition(track);
+            if (!trackPos) {
+                return { x: 100, y: 100 };
+            }
+            
+            // Calculate signal position along track (right next to track)
+            const positionRatio = track.length > 0 ? position / track.length : 0;
+            const angle = trackPos.rotation * Math.PI / 180;
+            const distanceAlongTrack = trackPos.width * positionRatio;
+            
+            // Position signal slightly above the track
+            const signalX = trackPos.x + Math.cos(angle) * distanceAlongTrack;
+            const signalY = trackPos.y + Math.sin(angle) * distanceAlongTrack - 25; // Above track
+            
+            return {
+                x: signalX,
+                y: signalY
+            };
+        }
+
+        function getTrainPosition(train) {
+            const trackId = train.location.track;
+            const position = train.location.position;
+            
+            // Find the track data
+            const track = simulationData?.tracks?.find(t => t.id === trackId);
+            if (!track) {
+                return { x: 100, y: 300 }; // Default position
+            }
+            
+            const trackPos = getTrackPosition(track);
+            const positionRatio = track.length > 0 ? Math.min(Math.max(position / track.length, 0), 1) : 0;
+            
+            // Calculate position along the track with proper centering
+            const angle = trackPos.rotation * Math.PI / 180;
+            const distanceAlongTrack = trackPos.width * positionRatio;
+            
+            const x = trackPos.x + Math.cos(angle) * distanceAlongTrack;
+            const y = trackPos.y + Math.sin(angle) * distanceAlongTrack;
+            
+            // Center the train on the track (adjust for train height)
+            return {
+                x: x - 25, // Half train width
+                y: y - 10  // Center vertically on track
+            };
+        }
+
+        function getBottleneckPosition(junctionId) {
+            return getJunctionPosition(junctionId);
+        }
+
+        function updateControlPanel() {
+            if (!simulationData) return;
+
+            // Update stats
+            document.getElementById('total-trains').textContent = simulationData.trains?.length || 0;
+            document.getElementById('active-signals').textContent = simulationData.signals?.length || 0;
+            document.getElementById('bottlenecks').textContent = simulationData.bottlenecks?.length || 0;
+            
+            // Update RL status
+            updateRLStatus();
+
+            // Update train list
+            const trainList = document.getElementById('train-list');
+            trainList.innerHTML = '';
+            
+            (simulationData.trains || []).forEach(train => {
+                const trainElement = document.createElement('div');
+                trainElement.className = `train-item priority-${train.priority.charAt(0)}`;
+                trainElement.innerHTML = `
+                    <div class="train-header">
+                        <span class="train-id">${train.id}</span>
+                        <span class="priority-stars">${train.priority}</span>
+                    </div>
+                    <div class="train-info">
+                        Type: ${train.type}<br>
+                        Destination: ${train.destination}<br>
+                        Location: ${train.location.track} (${train.location.position})
+                    </div>
+                `;
+                trainList.appendChild(trainElement);
+            });
+
+            // Update signal list
+            const signalList = document.getElementById('signal-list');
+            signalList.innerHTML = '';
+            
+            (simulationData.signals || []).forEach(signal => {
+                const signalElement = document.createElement('div');
+                signalElement.className = 'signal-item';
+                signalElement.innerHTML = `
+                    <div>
+                        <span class="signal-light ${signal.state.toLowerCase()}"></span>
+                        <span>${signal.id}</span>
+                    </div>
+                    <span>${signal.state}</span>
+                `;
+                signalList.appendChild(signalElement);
+            });
+        }
+
+        async function startSimulation() {
+            try {
+                const response = await fetch('/api/simulation/start', { method: 'POST' });
+                const result = await response.json();
+                if (result.success) {
+                    isSimulating = true;
+                    startUpdateLoop();
+                    console.log('✅ Simulation started');
+                } else {
+                    console.error('❌ Failed to start simulation:', result.message);
+                }
+            } catch (error) {
+                console.error('❌ Error starting simulation:', error);
+            }
+        }
+
+        async function pauseSimulation() {
+            try {
+                const response = await fetch('/api/simulation/pause', { method: 'POST' });
+                const result = await response.json();
+                if (result.success) {
+                    isSimulating = false;
+                    stopUpdateLoop();
+                    console.log('⏸️ Simulation paused');
+                } else {
+                    console.error('❌ Failed to pause simulation:', result.message);
+                }
+            } catch (error) {
+                console.error('❌ Error pausing simulation:', error);
+            }
+        }
+
+        async function resetSimulation() {
+            try {
+                const response = await fetch('/api/simulation/reset', { method: 'POST' });
+                const result = await response.json();
+                if (result.success) {
+                    isSimulating = false;
+                    stopUpdateLoop();
+                    await loadScenario();
+                    console.log('🔄 Simulation reset');
+                } else {
+                    console.error('❌ Failed to reset simulation:', result.message);
+                }
+            } catch (error) {
+                console.error('❌ Error resetting simulation:', error);
+            }
+        }
+
+        // Real-time update functions
+        function startUpdateLoop() {
+            if (updateInterval) return; // Prevent multiple intervals
+            
+            updateInterval = setInterval(async () => {
+                if (isSimulating) {
+                    try {
+                        const response = await fetch('/api/scenario');
+                        const newData = await response.json();
+                        if (newData && !newData.error) {
+                            simulationData = newData;
+                            renderNetwork();
+                            updateControlPanel();
+                        }
+                    } catch (error) {
+                        console.error('Error updating simulation data:', error);
+                    }
+                }
+            }, 500); // Update every 500ms
+        }
+        
+        function stopUpdateLoop() {
+            if (updateInterval) {
+                clearInterval(updateInterval);
+                updateInterval = null;
+            }
+        }
+
+        // RL Agent Functions
+        async function updateRLStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const status = await response.json();
+                const rlStatusText = document.getElementById('rl-status-text');
+                
+                if (status.rl_available) {
+                    rlStatusText.textContent = 'Available';
+                    rlStatusText.style.color = '#2ed573';
+                    document.getElementById('rl-decision-btn').disabled = false;
+                } else {
+                    rlStatusText.textContent = 'Not Available';
+                    rlStatusText.style.color = '#ff4757';
+                    document.getElementById('rl-decision-btn').disabled = true;
+                }
+            } catch (error) {
+                console.error('Error checking RL status:', error);
+                document.getElementById('rl-status-text').textContent = 'Error';
+            }
+        }
+        
+        async function getRLDecision() {
+            const rlOutput = document.getElementById('rl-output');
+            const executeBtn = document.getElementById('rl-execute-btn');
+            
+            try {
+                rlOutput.innerHTML = '<div>🧠 Getting RL decision...</div>';
+                
+                const response = await fetch('/api/rl/decision', { method: 'POST' });
+                const result = await response.json();
+                
+                if (result.success) {
+                    currentRLDecision = result.decision;
+                    displayRLDecision(currentRLDecision);
+                    executeBtn.disabled = false;
+                } else {
+                    rlOutput.innerHTML = `<div style="color: #ff4757;">❌ Error: ${result.error}</div>`;
+                    executeBtn.disabled = true;
+                }
+            } catch (error) {
+                console.error('Error getting RL decision:', error);
+                rlOutput.innerHTML = `<div style="color: #ff4757;">❌ Network error: ${error.message}</div>`;
+                executeBtn.disabled = true;
+            }
+        }
+        
+        function displayRLDecision(decision) {
+            const rlOutput = document.getElementById('rl-output');
+            const confidence = Math.round(decision.confidence * 100);
+            
+            rlOutput.innerHTML = `
+                <div class="rl-decision">
+                    <div style="font-weight: bold; margin-bottom: 8px;">🤖 RL Agent Decision:</div>
+                    <div><strong>Action:</strong> ${decision.decision?.type || 'No action'}</div>
+                    ${decision.decision?.signal_id ? `<div><strong>Signal:</strong> ${decision.decision.signal_id} → ${decision.decision.new_state}</div>` : ''}
+                    ${decision.decision?.train_id ? `<div><strong>Train:</strong> ${decision.decision.train_id}</div>` : ''}
+                    <div><strong>Confidence:</strong> ${confidence}%</div>
+                    <div class="confidence-bar">
+                        <div class="confidence-fill" style="width: ${confidence}%"></div>
+                    </div>
+                    <div><strong>Reasoning:</strong> ${decision.reasoning}</div>
+                    <div style="font-size: 10px; color: #888; margin-top: 8px;">State: ${decision.state}</div>
+                    <div style="font-size: 10px; color: #888;">Q-Value: ${decision.q_value?.toFixed(3) || 'N/A'}</div>
+                </div>
+            `;
+        }
+        
+        async function executeRLDecision() {
+            if (!currentRLDecision) {
+                alert('No RL decision to execute');
+                return;
+            }
+            
+            const executeBtn = document.getElementById('rl-execute-btn');
+            executeBtn.disabled = true;
+            executeBtn.textContent = '⏳ Executing...';
+            
+            try {
+                const response = await fetch('/api/rl/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ decision: currentRLDecision })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    console.log('✅ RL decision executed:', result.message);
+                    // Refresh the scenario to show changes
+                    await loadScenario();
+                    
+                    // Clear the decision
+                    currentRLDecision = null;
+                    document.getElementById('rl-output').innerHTML += 
+                        `<div style="color: #2ed573; margin-top: 10px;">✅ Executed: ${result.message}</div>`;
+                } else {
+                    console.error('❌ Failed to execute RL decision:', result.message);
+                    document.getElementById('rl-output').innerHTML += 
+                        `<div style="color: #ff4757; margin-top: 10px;">❌ Error: ${result.message}</div>`;
+                }
+            } catch (error) {
+                console.error('❌ Network error executing RL decision:', error);
+                document.getElementById('rl-output').innerHTML += 
+                    `<div style="color: #ff4757; margin-top: 10px;">❌ Network error: ${error.message}</div>`;
+            } finally {
+                executeBtn.textContent = '✅ Execute Decision';
+                executeBtn.disabled = currentRLDecision === null;
+            }
+        }
+
+        // Initialize dashboard
+        window.addEventListener('load', () => {
+            loadScenario();
+        });
+        
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            stopUpdateLoop();
+        });
+    </script>
+</body>
+</html>
