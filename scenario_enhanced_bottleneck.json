@@ -1,51 +1,65 @@
 {
-  "scenario_name": "enhanced_bottleneck_scenario",
-  "description": "Complex railway scenario with multiple bottlenecks, intersections, and priority-based train management",
+  "scenario_name": "bidirectional_railway_network",
+  "description": "Realistic bidirectional railway network with trains moving in both directions through bottleneck junctions",
   
   "stations": [
-    { "id": "A", "name": "Terminal A", "type": "terminal", "x": 50, "y": 200 },
-    { "id": "B", "name": "Terminal B", "type": "terminal", "x": 50, "y": 400 },
-    { "id": "C", "name": "Terminal C", "type": "terminal", "x": 50, "y": 600 },
-    { "id": "D", "name": "Destination D", "type": "terminal", "x": 1100, "y": 200 },
-    { "id": "E", "name": "Destination E", "type": "terminal", "x": 1100, "y": 400 },
-    { "id": "F", "name": "Destination F", "type": "terminal", "x": 1100, "y": 600 },
+    { "id": "A", "name": "Station A", "type": "terminal", "x": 50, "y": 200 },
+    { "id": "B", "name": "Station B", "type": "terminal", "x": 50, "y": 400 },
+    { "id": "C", "name": "Station C", "type": "terminal", "x": 50, "y": 600 },
+    { "id": "D", "name": "Station D", "type": "terminal", "x": 1100, "y": 200 },
+    { "id": "E", "name": "Station E", "type": "terminal", "x": 1100, "y": 400 },
+    { "id": "F", "name": "Station F", "type": "terminal", "x": 1100, "y": 600 },
     { "id": "J1", "name": "Main Junction", "type": "junction", "x": 600, "y": 400 },
     { "id": "J2", "name": "Secondary Junction", "type": "junction", "x": 800, "y": 300 }
   ],
 
   "tracks": [
-    { "id": "T1", "from": "A", "to": "J1", "length": 25, "capacity": 1, "speed_limit": 60 },
-    { "id": "T2", "from": "B", "to": "J1", "length": 25, "capacity": 1, "speed_limit": 60 },
-    { "id": "T3", "from": "C", "to": "J1", "length": 25, "capacity": 1, "speed_limit": 60 },
-    { "id": "T4", "from": "J1", "to": "J2", "length": 20, "capacity": 2, "speed_limit": 80 },
-    { "id": "T5", "from": "J2", "to": "D", "length": 25, "capacity": 1, "speed_limit": 60 },
-    { "id": "T6", "from": "J2", "to": "E", "length": 25, "capacity": 1, "speed_limit": 60 },
-    { "id": "T7", "from": "J1", "to": "F", "length": 30, "capacity": 1, "speed_limit": 50 }
+    { "id": "T1_AB", "from": "A", "to": "J1", "length": 25, "capacity": 1, "speed_limit": 60, "bidirectional": true },
+    { "id": "T1_BA", "from": "J1", "to": "A", "length": 25, "capacity": 1, "speed_limit": 60, "bidirectional": true },
+    { "id": "T2_AB", "from": "B", "to": "J1", "length": 25, "capacity": 1, "speed_limit": 60, "bidirectional": true },
+    { "id": "T2_BA", "from": "J1", "to": "B", "length": 25, "capacity": 1, "speed_limit": 60, "bidirectional": true },
+    { "id": "T3_AB", "from": "C", "to": "J1", "length": 25, "capacity": 1, "speed_limit": 60, "bidirectional": true },
+    { "id": "T3_BA", "from": "J1", "to": "C", "length": 25, "capacity": 1, "speed_limit": 60, "bidirectional": true },
+    { "id": "T4_AB", "from": "J1", "to": "J2", "length": 20, "capacity": 2, "speed_limit": 80, "bidirectional": true },
+    { "id": "T4_BA", "from": "J2", "to": "J1", "length": 20, "capacity": 2, "speed_limit": 80, "bidirectional": true },
+    { "id": "T5_AB", "from": "J2", "to": "D", "length": 25, "capacity": 1, "speed_limit": 60, "bidirectional": true },
+    { "id": "T5_BA", "from": "D", "to": "J2", "length": 25, "capacity": 1, "speed_limit": 60, "bidirectional": true },
+    { "id": "T6_AB", "from": "J2", "to": "E", "length": 25, "capacity": 1, "speed_limit": 60, "bidirectional": true },
+    { "id": "T6_BA", "from": "E", "to": "J2", "length": 25, "capacity": 1, "speed_limit": 60, "bidirectional": true },
+    { "id": "T7_AB", "from": "J1", "to": "F", "length": 30, "capacity": 1, "speed_limit": 50, "bidirectional": true },
+    { "id": "T7_BA", "from": "F", "to": "J1", "length": 30, "capacity": 1, "speed_limit": 50, "bidirectional": true }
   ],
 
   "junctions": [
     { 
       "id": "J1", 
-      "connected_tracks": ["T1", "T2", "T3", "T4", "T7"],
-      "capacity": 2,
+      "connected_tracks": ["T1_AB", "T1_BA", "T2_AB", "T2_BA", "T3_AB", "T3_BA", "T4_AB", "T4_BA", "T7_AB", "T7_BA"],
+      "capacity": 3,
       "type": "main_bottleneck"
     },
     { 
       "id": "J2", 
-      "connected_tracks": ["T4", "T5", "T6"],
-      "capacity": 1,
+      "connected_tracks": ["T4_AB", "T4_BA", "T5_AB", "T5_BA", "T6_AB", "T6_BA"],
+      "capacity": 2,
       "type": "secondary_bottleneck"
     }
   ],
 
   "signals": [
-    { "id": "S1", "track": "T1", "position": 20, "state": "RED", "type": "entry_signal" },
-    { "id": "S2", "track": "T2", "position": 20, "state": "RED", "type": "entry_signal" },
-    { "id": "S3", "track": "T3", "position": 20, "state": "RED", "type": "entry_signal" },
-    { "id": "S4", "track": "T4", "position": 15, "state": "RED", "type": "junction_signal" },
-    { "id": "S5", "track": "T5", "position": 5, "state": "GREEN", "type": "exit_signal" },
-    { "id": "S6", "track": "T6", "position": 5, "state": "GREEN", "type": "exit_signal" },
-    { "id": "S7", "track": "T7", "position": 5, "state": "GREEN", "type": "exit_signal" }
+    { "id": "S1_A", "track": "T1_AB", "position": 20, "state": "RED", "type": "entry_signal" },
+    { "id": "S1_D", "track": "T1_BA", "position": 20, "state": "RED", "type": "entry_signal" },
+    { "id": "S2_B", "track": "T2_AB", "position": 20, "state": "RED", "type": "entry_signal" },
+    { "id": "S2_E", "track": "T2_BA", "position": 20, "state": "RED", "type": "entry_signal" },
+    { "id": "S3_C", "track": "T3_AB", "position": 20, "state": "RED", "type": "entry_signal" },
+    { "id": "S3_F", "track": "T3_BA", "position": 20, "state": "RED", "type": "entry_signal" },
+    { "id": "S4_J1J2", "track": "T4_AB", "position": 15, "state": "RED", "type": "junction_signal" },
+    { "id": "S4_J2J1", "track": "T4_BA", "position": 15, "state": "RED", "type": "junction_signal" },
+    { "id": "S5_D", "track": "T5_AB", "position": 5, "state": "GREEN", "type": "exit_signal" },
+    { "id": "S5_A", "track": "T5_BA", "position": 20, "state": "RED", "type": "entry_signal" },
+    { "id": "S6_E", "track": "T6_AB", "position": 5, "state": "GREEN", "type": "exit_signal" },
+    { "id": "S6_B", "track": "T6_BA", "position": 20, "state": "RED", "type": "entry_signal" },
+    { "id": "S7_F", "track": "T7_AB", "position": 5, "state": "GREEN", "type": "exit_signal" },
+    { "id": "S7_C", "track": "T7_BA", "position": 25, "state": "RED", "type": "entry_signal" }
   ],
 
   "trains": [
@@ -54,8 +68,8 @@
       "type": "goods",
       "priority": "1-star",
       "priority_value": 1,
-      "location": { "track": "T1", "position": 0 },
-      "direction": "forward",
+      "location": { "track": "T1_AB", "position": 0 },
+      "origin": "A",
       "destination": "D",
       "state": "waiting",
       "speed": 40,
@@ -67,8 +81,8 @@
       "type": "passenger",
       "priority": "2-star",
       "priority_value": 2,
-      "location": { "track": "T2", "position": 0 },
-      "direction": "forward",
+      "location": { "track": "T2_AB", "position": 0 },
+      "origin": "B",
       "destination": "E",
       "state": "waiting",
       "speed": 60,
@@ -80,8 +94,8 @@
       "type": "express",
       "priority": "3-star", 
       "priority_value": 3,
-      "location": { "track": "T3", "position": 0 },
-      "direction": "forward",
+      "location": { "track": "T3_AB", "position": 0 },
+      "origin": "C",
       "destination": "F",
       "state": "waiting",
       "speed": 80,
@@ -93,26 +107,26 @@
       "type": "ultrafast",
       "priority": "3-star",
       "priority_value": 3,
-      "location": { "track": "T1", "position": 8 },
-      "direction": "forward", 
-      "destination": "E",
+      "location": { "track": "T5_BA", "position": 0 },
+      "origin": "D", 
+      "destination": "A",
       "state": "waiting",
       "speed": 100,
       "length": 100,
       "passenger_count": 200
     },
     {
-      "id": "TR5",
-      "type": "goods",
-      "priority": "1-star",
-      "priority_value": 1,
-      "location": { "track": "T2", "position": 12 },
-      "direction": "forward",
-      "destination": "D", 
+      "id": "TR6",
+      "type": "passenger",
+      "priority": "2-star",
+      "priority_value": 2,
+      "location": { "track": "T7_BA", "position": 0 },
+      "origin": "F",
+      "destination": "C",
       "state": "waiting",
-      "speed": 35,
-      "length": 250,
-      "cargo_type": "containers"
+      "speed": 65,
+      "length": 180,
+      "passenger_count": 250
     }
   ],
 
@@ -121,17 +135,17 @@
       "id": "B1",
       "location": "J1",
       "type": "junction_capacity",
-      "description": "Main junction where all 3 entry tracks converge",
-      "max_throughput": 2,
-      "current_load": 5
+      "description": "Main junction with bidirectional traffic from all 6 stations (A,B,C,D,E,F)",
+      "max_throughput": 3,
+      "current_load": 6
     },
     {
       "id": "B2", 
       "location": "J2",
       "type": "junction_capacity",
-      "description": "Secondary junction with limited exit capacity",
-      "max_throughput": 1,
-      "current_load": 2
+      "description": "Secondary junction handling bidirectional traffic between D,E stations",
+      "max_throughput": 2,
+      "current_load": 4
     }
   ],
 

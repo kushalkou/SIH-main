@@ -454,10 +454,6 @@
                 <div id="train-list"></div>
             </div>
 
-            <div class="signal-panel">
-                <h3>🚦 Signal Status</h3>
-                <div id="signal-list"></div>
-            </div>
 
             <div class="controls">
                 <button class="btn" onclick="startSimulation()">▶️ Start Simulation</button>
@@ -467,13 +463,16 @@
             </div>
             
             <div class="rl-controls">
-                <h3>🤖 RL Agent</h3>
+                <h3>🤖 Auto RL Agent</h3>
                 <div class="rl-status" id="rl-status">
-                    <span>Status: <span id="rl-status-text">Unknown</span></span>
+                    <span>Status: <span id="rl-status-text">Monitoring</span></span>
+                    <br><span style="font-size: 12px; color: #888;">Making decisions every <span id="rl-interval">15</span> seconds</span>
                 </div>
-                <button class="btn" id="rl-decision-btn" onclick="getRLDecision()">🧠 Get RL Decision</button>
-                <button class="btn" id="rl-execute-btn" onclick="executeRLDecision()" disabled>✅ Execute Decision</button>
-                <div class="rl-output" id="rl-output"></div>
+                <div class="rl-output" id="rl-output">
+                    <div style="color: #888; text-align: center; padding: 20px;">
+                        🤖 Automatic RL decisions will appear here...
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -817,22 +816,6 @@
                 trainList.appendChild(trainElement);
             });
 
-            // Update signal list
-            const signalList = document.getElementById('signal-list');
-            signalList.innerHTML = '';
-            
-            (simulationData.signals || []).forEach(signal => {
-                const signalElement = document.createElement('div');
-                signalElement.className = 'signal-item';
-                signalElement.innerHTML = `
-                    <div>
-                        <span class="signal-light ${signal.state.toLowerCase()}"></span>
-                        <span>${signal.id}</span>
-                    </div>
-                    <span>${signal.state}</span>
-                `;
-                signalList.appendChild(signalElement);
-            });
         }
 
         async function startSimulation() {
@@ -912,7 +895,7 @@
             }
         }
 
-        // RL Agent Functions
+        // Automatic RL Agent Functions
         async function updateRLStatus() {
             try {
                 const response = await fetch('/api/status');
@@ -920,13 +903,21 @@
                 const rlStatusText = document.getElementById('rl-status-text');
                 
                 if (status.rl_available) {
-                    rlStatusText.textContent = 'Available';
-                    rlStatusText.style.color = '#2ed573';
-                    document.getElementById('rl-decision-btn').disabled = false;
+                    if (status.simulation.running) {
+                        rlStatusText.textContent = 'Active & Monitoring';
+                        rlStatusText.style.color = '#2ed573';
+                    } else {
+                        rlStatusText.textContent = 'Ready';
+                        rlStatusText.style.color = '#ffa502';
+                    }
                 } else {
                     rlStatusText.textContent = 'Not Available';
                     rlStatusText.style.color = '#ff4757';
-                    document.getElementById('rl-decision-btn').disabled = true;
+                }
+                
+                // Update RL decision display if there's a new decision
+                if (status.rl_decision) {
+                    displayAutoRLDecision(status.rl_decision);
                 }
             } catch (error) {
                 console.error('Error checking RL status:', error);
@@ -934,92 +925,61 @@
             }
         }
         
-        async function getRLDecision() {
-            const rlOutput = document.getElementById('rl-output');
-            const executeBtn = document.getElementById('rl-execute-btn');
-            
-            try {
-                rlOutput.innerHTML = '<div>🧠 Getting RL decision...</div>';
-                
-                const response = await fetch('/api/rl/decision', { method: 'POST' });
-                const result = await response.json();
-                
-                if (result.success) {
-                    currentRLDecision = result.decision;
-                    displayRLDecision(currentRLDecision);
-                    executeBtn.disabled = false;
-                } else {
-                    rlOutput.innerHTML = `<div style="color: #ff4757;">❌ Error: ${result.error}</div>`;
-                    executeBtn.disabled = true;
-                }
-            } catch (error) {
-                console.error('Error getting RL decision:', error);
-                rlOutput.innerHTML = `<div style="color: #ff4757;">❌ Network error: ${error.message}</div>`;
-                executeBtn.disabled = true;
-            }
-        }
+        let lastRLDecisionTimestamp = null;
         
-        function displayRLDecision(decision) {
-            const rlOutput = document.getElementById('rl-output');
-            const confidence = Math.round(decision.confidence * 100);
+        function displayAutoRLDecision(rlDecision) {
+            // Only update if this is a new decision
+            if (!rlDecision || rlDecision.timestamp === lastRLDecisionTimestamp) {
+                return;
+            }
             
-            rlOutput.innerHTML = `
-                <div class="rl-decision">
-                    <div style="font-weight: bold; margin-bottom: 8px;">🤖 RL Agent Decision:</div>
-                    <div><strong>Action:</strong> ${decision.decision?.type || 'No action'}</div>
-                    ${decision.decision?.signal_id ? `<div><strong>Signal:</strong> ${decision.decision.signal_id} → ${decision.decision.new_state}</div>` : ''}
-                    ${decision.decision?.train_id ? `<div><strong>Train:</strong> ${decision.decision.train_id}</div>` : ''}
+            lastRLDecisionTimestamp = rlDecision.timestamp;
+            const rlOutput = document.getElementById('rl-output');
+            
+            if (rlDecision.error) {
+                // Display error
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'rl-decision';
+                errorDiv.style.borderLeft = '3px solid #ff4757';
+                errorDiv.innerHTML = `
+                    <div style="font-weight: bold; margin-bottom: 8px; color: #ff4757;">❌ RL Agent Error:</div>
+                    <div>${rlDecision.error}</div>
+                    <div style="font-size: 10px; color: #888; margin-top: 8px;">${new Date(rlDecision.timestamp).toLocaleTimeString()}</div>
+                `;
+                
+                rlOutput.appendChild(errorDiv);
+            } else {
+                // Display successful decision
+                const confidence = Math.round((rlDecision.confidence || 0));
+                const executedActions = rlDecision.executed_actions || [];
+                
+                const decisionDiv = document.createElement('div');
+                decisionDiv.className = 'rl-decision';
+                decisionDiv.style.borderLeft = rlDecision.executed ? '3px solid #2ed573' : '3px solid #ffa502';
+                decisionDiv.innerHTML = `
+                    <div style="font-weight: bold; margin-bottom: 8px; color: ${rlDecision.executed ? '#2ed573' : '#ffa502'};">
+                        🤖 Auto RL Decision ${rlDecision.executed ? '(Executed)' : '(Pending)'}
+                    </div>
+                    <div><strong>Actions:</strong> ${rlDecision.actions?.length || 0} actions planned</div>
+                    ${executedActions.length > 0 ? `<div><strong>Executed:</strong><br>${executedActions.map(a => '• ' + a).join('<br>')}</div>` : ''}
                     <div><strong>Confidence:</strong> ${confidence}%</div>
                     <div class="confidence-bar">
                         <div class="confidence-fill" style="width: ${confidence}%"></div>
                     </div>
-                    <div><strong>Reasoning:</strong> ${decision.reasoning}</div>
-                    <div style="font-size: 10px; color: #888; margin-top: 8px;">State: ${decision.state}</div>
-                    <div style="font-size: 10px; color: #888;">Q-Value: ${decision.q_value?.toFixed(3) || 'N/A'}</div>
-                </div>
-            `;
-        }
-        
-        async function executeRLDecision() {
-            if (!currentRLDecision) {
-                alert('No RL decision to execute');
-                return;
+                    <div><strong>Reasoning:</strong> ${rlDecision.reasoning || 'No reasoning provided'}</div>
+                    <div style="font-size: 10px; color: #888; margin-top: 8px;">${new Date(rlDecision.timestamp).toLocaleTimeString()}</div>
+                `;
+                
+                rlOutput.appendChild(decisionDiv);
             }
             
-            const executeBtn = document.getElementById('rl-execute-btn');
-            executeBtn.disabled = true;
-            executeBtn.textContent = '⏳ Executing...';
+            // Scroll to bottom and limit history
+            rlOutput.scrollTop = rlOutput.scrollHeight;
             
-            try {
-                const response = await fetch('/api/rl/execute', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ decision: currentRLDecision })
-                });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    console.log('✅ RL decision executed:', result.message);
-                    // Refresh the scenario to show changes
-                    await loadScenario();
-                    
-                    // Clear the decision
-                    currentRLDecision = null;
-                    document.getElementById('rl-output').innerHTML += 
-                        `<div style="color: #2ed573; margin-top: 10px;">✅ Executed: ${result.message}</div>`;
-                } else {
-                    console.error('❌ Failed to execute RL decision:', result.message);
-                    document.getElementById('rl-output').innerHTML += 
-                        `<div style="color: #ff4757; margin-top: 10px;">❌ Error: ${result.message}</div>`;
-                }
-            } catch (error) {
-                console.error('❌ Network error executing RL decision:', error);
-                document.getElementById('rl-output').innerHTML += 
-                    `<div style="color: #ff4757; margin-top: 10px;">❌ Network error: ${error.message}</div>`;
-            } finally {
-                executeBtn.textContent = '✅ Execute Decision';
-                executeBtn.disabled = currentRLDecision === null;
+            // Keep only last 5 decisions
+            const decisions = rlOutput.querySelectorAll('.rl-decision');
+            if (decisions.length > 5) {
+                decisions[0].remove();
             }
         }
 

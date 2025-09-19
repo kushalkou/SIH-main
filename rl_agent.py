@@ -67,17 +67,25 @@ class RailwayRLAgent:
         signals = scenario_data.get('signals', [])
         trains = scenario_data.get('trains', [])
         
-        # Signal control actions
+        # Signal control actions with priority awareness
         for signal in signals:
             current_state = signal.get('state', 'RED')
+            track_id = signal.get('track')
+            
+            # Find highest priority train on this track
+            max_priority = 0
+            for train in trains:
+                if train.get('location', {}).get('track') == track_id:
+                    max_priority = max(max_priority, train.get('priority_value', 1))
+            
             if current_state == 'RED':
                 actions.append({
                     'type': 'signal_change',
                     'signal_id': signal['id'],
                     'new_state': 'GREEN',
-                    'priority': 1
+                    'priority': max_priority + 2  # Higher priority for opening signals
                 })
-            elif current_state == 'GREEN':
+            elif current_state == 'GREEN' and max_priority < 3:  # Don't close signals for high-priority trains
                 actions.append({
                     'type': 'signal_change',
                     'signal_id': signal['id'],
@@ -147,20 +155,24 @@ class RailwayRLAgent:
     
     def choose_action(self, scenario_data: Dict) -> Optional[Dict]:
         """
-        Choose best action using epsilon-greedy strategy
+        Choose best action using priority-aware strategy
         """
         state = self.get_state_representation(scenario_data)
         possible_actions = self.get_possible_actions(scenario_data)
         
         if not possible_actions:
             return None
-            
-        # Epsilon-greedy action selection
-        if random.random() < self.epsilon:
-            # Exploration: random action
-            action = random.choice(possible_actions)
+        
+        # Priority-based action selection (less random, more strategic)
+        if random.random() < 0.05:  # Reduced exploration for better decisions
+            # Limited exploration: prioritize high-priority train actions
+            high_priority_actions = [a for a in possible_actions if a.get('priority', 0) >= 3]
+            if high_priority_actions:
+                action = random.choice(high_priority_actions)
+            else:
+                action = random.choice(possible_actions)
         else:
-            # Exploitation: best known action
+            # Strategic exploitation: choose best action with priority weighting
             action = self._get_best_action(state, possible_actions)
             
         return action
@@ -180,8 +192,8 @@ class RailwayRLAgent:
             action_key = self._action_to_key(action)
             q_value = self.q_table[state].get(action_key, 0.0)
             
-            # Add priority weighting for tie-breaking
-            priority_bonus = action.get('priority', 0) * 0.1
+            # Strong priority weighting for better decisions
+            priority_bonus = action.get('priority', 0) * 1.0  # Increased priority influence
             total_value = q_value + priority_bonus
             
             if total_value > best_value:
@@ -237,22 +249,28 @@ class RailwayRLAgent:
         
         if not chosen_action:
             return {
-                "decision": "no_action",
+                "success": True,
+                "actions": [],
                 "confidence": 0.0,
                 "reasoning": "No valid actions available",
+                "state": current_state,
                 "timestamp": datetime.now().isoformat()
             }
         
         # Calculate confidence based on Q-value
         action_key = self._action_to_key(chosen_action)
         q_value = self.q_table.get(current_state, {}).get(action_key, 0.0)
-        confidence = min(max(q_value / 10.0, 0.0), 1.0)  # Normalize to 0-1
+        confidence = min(max(q_value / 10.0 + 50.0, 0.0), 100.0)  # Normalize to 0-100
         
         # Generate reasoning
         reasoning = self._generate_reasoning(chosen_action, scenario_data)
         
+        # Convert action to the format expected by web server
+        formatted_action = self._format_action_for_server(chosen_action)
+        
         decision = {
-            "decision": chosen_action,
+            "success": True,
+            "actions": [formatted_action] if formatted_action else [],
             "confidence": confidence,
             "reasoning": reasoning,
             "state": current_state,
@@ -268,6 +286,33 @@ class RailwayRLAgent:
         })
         
         return decision
+    
+    def _format_action_for_server(self, action: Dict) -> Optional[Dict]:
+        """
+        Format action for the web server's expected format
+        """
+        action_type = action.get('type')
+        
+        if action_type == 'signal_change':
+            return {
+                'type': 'change_signal',
+                'signal_id': action.get('signal_id'),
+                'state': action.get('new_state')
+            }
+        elif action_type == 'train_start':
+            return {
+                'type': 'start_train',
+                'train_id': action.get('train_id')
+            }
+        elif action_type == 'train_stop':
+            return {
+                'type': 'stop_train',
+                'train_id': action.get('train_id')
+            }
+        elif action_type == 'no_action':
+            return None  # No action to execute
+        
+        return None
     
     def _generate_reasoning(self, action: Dict, scenario_data: Dict) -> str:
         """
